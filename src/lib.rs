@@ -477,6 +477,7 @@ impl<'a> From<Node<'a>> for Identifier {
 
 #[derive(Debug)]
 pub enum Expression {
+    ArrayExpression(ArrayExpression),
     ReferenceExpression(ReferenceExpression),
 }
 
@@ -489,9 +490,55 @@ impl<'a> From<Node<'a>> for Expression {
     }
 }
 
+impl From<ArrayExpression> for Expression {
+    fn from(value: ArrayExpression) -> Self {
+        Self::ArrayExpression(value)
+    }
+}
+
 impl From<ReferenceExpression> for Expression {
     fn from(value: ReferenceExpression) -> Self {
         Self::ReferenceExpression(value)
+    }
+}
+
+#[derive(Debug)]
+pub struct ArrayExpression {
+    pub left_square_bracket: LeftSquareBracket,
+    pub elements: Vec<Expression>,
+    pub right_square_bracket: RightSquareBracket,
+}
+
+impl<'a> From<Node<'a>> for ArrayExpression {
+    fn from(value: Node<'a>) -> Self {
+        let mut cursor = value.walk();
+        let mut children = value.children(&mut cursor);
+        let left_square_bracket = children.next().unwrap().into();
+
+        let mut elements = _d();
+        let mut next_child = children.next().unwrap();
+        loop {
+            match next_child.kind() {
+                "," => {
+                    next_child = children.next().unwrap();
+                }
+                "]" => {
+                    let right_square_bracket = next_child.into();
+
+                    assert!(children.next().is_none());
+
+                    return Self {
+                        left_square_bracket,
+                        elements,
+                        right_square_bracket,
+                    };
+                }
+                _ => {
+                    elements.push(next_child.into());
+                    next_child = children.next().unwrap();
+                }
+            }
+        }
     }
 }
 
