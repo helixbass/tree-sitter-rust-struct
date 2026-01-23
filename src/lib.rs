@@ -1,6 +1,7 @@
 use squalid::_d;
 use tree_sitter::Node;
 
+#[derive(Debug)]
 pub struct SourceFile {
     pub shebang: Option<Shebang>,
     pub statements: Vec<Statement>,
@@ -35,11 +36,26 @@ impl<'a> From<Node<'a>> for SourceFile {
     }
 }
 
+#[derive(Debug)]
 pub struct Shebang;
 
+#[derive(Debug)]
 pub enum Statement {
     // Expression(ExpressionStatement),
     Declaration(DeclarationStatement),
+}
+
+impl Statement {
+    pub fn as_declaration(&self) -> &DeclarationStatement {
+        match self {
+            Self::Declaration(declaration) => declaration,
+            _ => panic!("expected declaration"),
+        }
+    }
+
+    pub fn as_const_item(&self) -> &ConstItem {
+        self.as_declaration().as_const_item()
+    }
 }
 
 impl<'a> From<Node<'a>> for Statement {
@@ -68,8 +84,18 @@ impl From<ConstItem> for Statement {
 //     pub semicolon: Option<Semicolon>,
 // }
 
+#[derive(Debug)]
 pub enum DeclarationStatement {
     ConstItem(ConstItem),
+}
+
+impl DeclarationStatement {
+    pub fn as_const_item(&self) -> &ConstItem {
+        match self {
+            Self::ConstItem(const_item) => const_item,
+            _ => panic!("expected const item"),
+        }
+    }
 }
 
 impl From<ConstItem> for DeclarationStatement {
@@ -78,6 +104,7 @@ impl From<ConstItem> for DeclarationStatement {
     }
 }
 
+#[derive(Debug)]
 pub struct ConstItem {
     pub visibility_modifier: Option<VisibilityModifier>,
     pub const_: Const,
@@ -136,6 +163,7 @@ impl<'a> From<Node<'a>> for ConstItem {
     }
 }
 
+#[derive(Debug)]
 pub struct Ampersand;
 
 impl<'a> From<Node<'a>> for Ampersand {
@@ -146,6 +174,7 @@ impl<'a> From<Node<'a>> for Ampersand {
     }
 }
 
+#[derive(Debug)]
 pub struct Colon;
 
 impl<'a> From<Node<'a>> for Colon {
@@ -156,6 +185,7 @@ impl<'a> From<Node<'a>> for Colon {
     }
 }
 
+#[derive(Debug)]
 pub struct Const;
 
 impl<'a> From<Node<'a>> for Const {
@@ -166,6 +196,7 @@ impl<'a> From<Node<'a>> for Const {
     }
 }
 
+#[derive(Debug)]
 pub struct Equals;
 
 impl<'a> From<Node<'a>> for Equals {
@@ -176,6 +207,7 @@ impl<'a> From<Node<'a>> for Equals {
     }
 }
 
+#[derive(Debug)]
 pub struct Mut;
 
 impl<'a> From<Node<'a>> for Mut {
@@ -186,6 +218,7 @@ impl<'a> From<Node<'a>> for Mut {
     }
 }
 
+#[derive(Debug)]
 pub struct Semicolon;
 
 impl<'a> From<Node<'a>> for Semicolon {
@@ -196,6 +229,7 @@ impl<'a> From<Node<'a>> for Semicolon {
     }
 }
 
+#[derive(Debug)]
 pub struct SingleQuote;
 
 impl<'a> From<Node<'a>> for SingleQuote {
@@ -206,6 +240,7 @@ impl<'a> From<Node<'a>> for SingleQuote {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
 pub enum VisibilityModifier {
     Public,
 }
@@ -223,8 +258,18 @@ impl<'a> From<Node<'a>> for VisibilityModifier {
     }
 }
 
+#[derive(Debug)]
 pub enum Type {
     ReferenceType(ReferenceType),
+}
+
+impl Type {
+    pub fn as_reference_type(&self) -> &ReferenceType {
+        match self {
+            Self::ReferenceType(reference_type) => reference_type,
+            _ => panic!("expected reference type"),
+        }
+    }
 }
 
 impl From<ReferenceType> for Type {
@@ -242,6 +287,7 @@ impl<'a> From<Node<'a>> for Type {
     }
 }
 
+#[derive(Debug)]
 pub struct ReferenceType {
     pub ampersand: Ampersand,
     pub lifetime: Option<Lifetime>,
@@ -283,11 +329,13 @@ impl<'a> From<Node<'a>> for ReferenceType {
     }
 }
 
+#[derive(Debug)]
 pub struct Initializer {
     pub equals: Equals,
     pub expression: Expression,
 }
 
+#[derive(Debug)]
 pub struct Lifetime {
     pub single_quote: SingleQuote,
     pub identifier: Identifier,
@@ -308,6 +356,7 @@ impl<'a> From<Node<'a>> for Lifetime {
     }
 }
 
+#[derive(Debug)]
 pub struct MutableSpecifier {
     pub mut_: Mut,
 }
@@ -323,6 +372,7 @@ impl<'a> From<Node<'a>> for MutableSpecifier {
     }
 }
 
+#[derive(Debug)]
 pub struct Identifier;
 
 impl<'a> From<Node<'a>> for Identifier {
@@ -333,6 +383,7 @@ impl<'a> From<Node<'a>> for Identifier {
     }
 }
 
+#[derive(Debug)]
 pub enum Expression {
     ReferenceExpression(ReferenceExpression),
 }
@@ -352,6 +403,7 @@ impl From<ReferenceExpression> for Expression {
     }
 }
 
+#[derive(Debug)]
 pub struct ReferenceExpression {
     pub ampersand: Ampersand,
     pub raw_or_mut: Option<RawOrMut>,
@@ -385,6 +437,7 @@ impl<'a> From<Node<'a>> for ReferenceExpression {
     }
 }
 
+#[derive(Debug)]
 pub enum RawOrMut {
     // TODO: raw
     Mut(MutableSpecifier),
