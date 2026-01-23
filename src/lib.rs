@@ -1,14 +1,324 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
+use squalid::_d;
+use tree_sitter::Node;
+
+pub struct SourceFile {
+    pub shebang: Option<Shebang>,
+    pub statements: Vec<Statement>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+impl<'a> From<Node<'a>> for SourceFile {
+    fn from(value: Node<'a>) -> Self {
+        if value.child_count() == 0 {
+            return Self {
+                shebang: None,
+                statements: _d(),
+            };
+        }
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
+        let mut cursor = value.walk();
+        let mut children = value.children(&mut cursor);
+        let first_child = children.next().unwrap();
+        match first_child.kind() {
+            "shebang" => Self {
+                shebang: Some(Shebang),
+                statements: children.map(Into::into).collect(),
+            },
+            _ => Self {
+                shebang: None,
+                statements: [first_child]
+                    .into_iter()
+                    .chain(children)
+                    .map(Into::into)
+                    .collect(),
+            },
+        }
+    }
+}
+
+pub struct Shebang;
+
+pub enum Statement {
+    // Expression(ExpressionStatement),
+    Declaration(DeclarationStatement),
+}
+
+impl<'a> From<Node<'a>> for Statement {
+    fn from(value: Node<'a>) -> Self {
+        match value.kind() {
+            "const_item" => ConstItem::from(value).into(),
+            _ => unimplemented!(),
+        }
+    }
+}
+
+impl From<DeclarationStatement> for Statement {
+    fn from(value: DeclarationStatement) -> Self {
+        Self::Declaration(value)
+    }
+}
+
+impl From<ConstItem> for Statement {
+    fn from(value: ConstItem) -> Self {
+        Self::Declaration(value.into())
+    }
+}
+
+// pub struct ExpressionStatement {
+//     pub expression: Expression,
+//     pub semicolon: Option<Semicolon>,
+// }
+
+pub enum DeclarationStatement {
+    ConstItem(ConstItem),
+}
+
+impl From<ConstItem> for DeclarationStatement {
+    fn from(value: ConstItem) -> Self {
+        Self::ConstItem(value)
+    }
+}
+
+pub struct ConstItem {
+    pub visibility_modifier: Option<VisibilityModifier>,
+    pub const_: Const,
+    pub name: Identifier,
+    pub colon: Colon,
+    pub type_: Type,
+    pub initializer: Option<Initializer>,
+    pub semicolon: Semicolon,
+}
+
+impl<'a> From<Node<'a>> for ConstItem {
+    fn from(value: Node<'a>) -> Self {
+        assert_eq!(value.kind(), "const_item");
+
+        let mut cursor = value.walk();
+        let mut children = value.children(&mut cursor);
+        let first_child = children.next().unwrap();
+        let visibility_modifier = match first_child.kind() {
+            "visibility_modifier" => Some(first_child.into()),
+            _ => None,
+        };
+        let const_ = match visibility_modifier.as_ref() {
+            Some(_) => {
+                let const_ = children.next().unwrap();
+                assert_eq!(const_.kind(), "const");
+                const_.into()
+            }
+            None => {
+                assert_eq!(first_child.kind(), "const");
+                first_child.into()
+            }
+        };
+        let name = children.next().unwrap().into();
+        let colon = children.next().unwrap().into();
+        let type_ = children.next().unwrap().into();
+        let next_child = children.next().unwrap();
+        let initializer = match next_child.kind() {
+            "=" => Some(Initializer {
+                equals: next_child.into(),
+                expression: children.next().unwrap().into(),
+            }),
+            _ => None,
+        };
+        let semicolon = children.next().unwrap();
+        assert!(children.next().is_none());
+
+        Self {
+            visibility_modifier,
+            const_,
+            name,
+            colon,
+            type_,
+            initializer,
+            semicolon,
+        }
+    }
+}
+
+pub struct Ampersand;
+
+impl<'a> From<Node<'a>> for Ampersand {
+    fn from(value: Node<'a>) -> Self {
+        assert_eq!(value.kind(), "&");
+
+        Self
+    }
+}
+
+pub struct Colon;
+
+impl<'a> From<Node<'a>> for Colon {
+    fn from(value: Node<'a>) -> Self {
+        assert_eq!(value.kind(), ":");
+
+        Self
+    }
+}
+
+pub struct Const;
+
+impl<'a> From<Node<'a>> for Const {
+    fn from(value: Node<'a>) -> Self {
+        assert_eq!(value.kind(), "const");
+
+        Self
+    }
+}
+
+pub struct Equals;
+
+impl<'a> From<Node<'a>> for Equals {
+    fn from(value: Node<'a>) -> Self {
+        assert_eq!(value.kind(), "=");
+
+        Self
+    }
+}
+
+pub struct Mut;
+
+impl<'a> From<Node<'a>> for Mut {
+    fn from(value: Node<'a>) -> Self {
+        assert_eq!(value.kind(), "mut");
+
+        Self
+    }
+}
+
+pub struct Semicolon;
+
+impl<'a> From<Node<'a>> for Semicolon {
+    fn from(value: Node<'a>) -> Self {
+        assert_eq!(value.kind(), ";");
+
+        Self
+    }
+}
+
+pub struct SingleQuote;
+
+impl<'a> From<Node<'a>> for SingleQuote {
+    fn from(value: Node<'a>) -> Self {
+        assert_eq!(value.kind(), "'");
+
+        Self
+    }
+}
+
+pub enum VisibilityModifier {
+    Public,
+}
+
+impl<'a> From<Node<'a>> for VisibilityModifier {
+    fn from(value: Node<'a>) -> Self {
+        let mut cursor = value.walk();
+        let mut children = value.children(&mut cursor);
+        let first_child = children.next().unwrap();
+
+        match first_child.kind() {
+            "pub" => Self::Public,
+            _ => unimplemented!(),
+        }
+    }
+}
+
+pub enum Type {
+    ReferenceType(ReferenceType),
+}
+
+impl From<ReferenceType> for Type {
+    fn from(value: ReferenceType) -> Self {
+        Self::ReferenceType(value)
+    }
+}
+
+impl<'a> From<Node<'a>> for Type {
+    fn from(value: Node<'a>) -> Self {
+        match value.kind() {
+            "reference_type" => ReferenceType::from(value).into(),
+            _ => unimplemented!(),
+        }
+    }
+}
+
+pub struct ReferenceType {
+    pub ampersand: Ampersand,
+    pub lifetime: Option<Lifetime>,
+    pub mutable_specifier: Option<MutableSpecifier>,
+    pub type_: Type,
+}
+
+impl<'a> From<Node<'a>> for ReferenceType {
+    fn from(value: Node<'a>) -> Self {
+        let mut cursor = value.walk();
+        let mut children = value.children(&mut cursor);
+        let ampersand = children.next().unwrap().into();
+        let next_child = children.next().unwrap();
+        let lifetime = match next_child.kind() {
+            "lifetime" => Some(next_child.into()),
+            _ => None,
+        };
+        let next_child = match lifetime.as_ref() {
+            Some(_) => children.next().unwrap(),
+            None => next_child,
+        };
+        let mutable_specifier = match next_child.kind() {
+            "mutable_specifier" => Some(next_child.into()),
+            _ => None,
+        };
+        let next_child = match mutable_specifier.as_ref() {
+            Some(_) => children.next().unwrap(),
+            None => next_child,
+        };
+        let type_ = next_child.into();
+        assert!(children.next().is_none());
+
+        Self {
+            ampersand,
+            lifetime,
+            mutable_specifier,
+            type_,
+        }
+    }
+}
+
+pub struct Initializer {
+    pub equals: Equals,
+    pub expression: Expression,
+}
+
+pub struct Lifetime {
+    pub single_quote: SingleQuote,
+    pub identifier: Identifier,
+}
+
+impl<'a> From<Node<'a>> for Lifetime {
+    fn from(value: Node<'a>) -> Self {
+        let mut cursor = value.walk();
+        let mut children = value.children(&mut cursor);
+        let single_quote = children.next().unwrap().into();
+        let identifier = children.next().unwrap().into();
+        assert!(children.next().is_none());
+
+        Self {
+            single_quote,
+            identifier,
+        }
+    }
+}
+
+pub struct MutableSpecifier {
+    pub mut_: Mut,
+}
+
+impl<'a> From<Node<'a>> for MutableSpecifier {
+    fn from(value: Node<'a>) -> Self {
+        let mut cursor = value.walk();
+        let mut children = value.children(&mut cursor);
+        let mut_ = children.next().unwrap().into();
+        assert!(children.next().is_none());
+
+        Self { mut_ }
     }
 }
