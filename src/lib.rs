@@ -282,11 +282,19 @@ impl<'a> From<Node<'a>> for VisibilityModifier {
 
 #[derive(Debug)]
 pub enum Type {
+    PrimitiveType(PrimitiveType),
     ReferenceType(ReferenceType),
     SliceType(SliceType),
 }
 
 impl Type {
+    pub fn as_primitive_type(&self) -> &PrimitiveType {
+        match self {
+            Self::PrimitiveType(primitive_type) => primitive_type,
+            _ => panic!("expected primitive type"),
+        }
+    }
+
     pub fn as_slice_type(&self) -> &SliceType {
         match self {
             Self::SliceType(slice_type) => slice_type,
@@ -299,6 +307,12 @@ impl Type {
             Self::ReferenceType(reference_type) => reference_type,
             _ => panic!("expected reference type"),
         }
+    }
+}
+
+impl From<PrimitiveType> for Type {
+    fn from(value: PrimitiveType) -> Self {
+        Self::PrimitiveType(value)
     }
 }
 
@@ -318,9 +332,21 @@ impl<'a> From<Node<'a>> for Type {
     fn from(value: Node<'a>) -> Self {
         match value.kind() {
             "array_type" => array_type_or_slice_type(value),
+            "primitive_type" => PrimitiveType::from(value).into(),
             "reference_type" => ReferenceType::from(value).into(),
             _ => unimplemented!(),
         }
+    }
+}
+
+#[derive(Debug)]
+pub struct PrimitiveType;
+
+impl<'a> From<Node<'a>> for PrimitiveType {
+    fn from(value: Node<'a>) -> Self {
+        assert_eq!(value.kind(), "primitive_type");
+
+        Self
     }
 }
 
@@ -383,7 +409,7 @@ fn array_type_or_slice_type(value: Node<'_>) -> Type {
     let next_child = children.next().unwrap();
     match next_child.kind() {
         "]" => {
-            let right_square_bracket = children.next().unwrap().into();
+            let right_square_bracket = next_child.into();
             SliceType {
                 left_square_bracket,
                 type_: Box::new(type_),
