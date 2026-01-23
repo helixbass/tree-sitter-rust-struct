@@ -197,6 +197,17 @@ impl<'a> From<Node<'a>> for Const {
 }
 
 #[derive(Debug)]
+pub struct DoubleQuote;
+
+impl<'a> From<Node<'a>> for DoubleQuote {
+    fn from(value: Node<'a>) -> Self {
+        assert_eq!(value.kind(), "\"");
+
+        Self
+    }
+}
+
+#[derive(Debug)]
 pub struct Equals;
 
 impl<'a> From<Node<'a>> for Equals {
@@ -479,12 +490,15 @@ impl<'a> From<Node<'a>> for Identifier {
 pub enum Expression {
     ArrayExpression(ArrayExpression),
     ReferenceExpression(ReferenceExpression),
+    StringLiteral(StringLiteral),
 }
 
 impl<'a> From<Node<'a>> for Expression {
     fn from(value: Node<'a>) -> Self {
         match value.kind() {
+            "array_expression" => ArrayExpression::from(value).into(),
             "reference_expression" => ReferenceExpression::from(value).into(),
+            "string_literal" => StringLiteral::from(value).into(),
             _ => unimplemented!(),
         }
     }
@@ -499,6 +513,12 @@ impl From<ArrayExpression> for Expression {
 impl From<ReferenceExpression> for Expression {
     fn from(value: ReferenceExpression) -> Self {
         Self::ReferenceExpression(value)
+    }
+}
+
+impl From<StringLiteral> for Expression {
+    fn from(value: StringLiteral) -> Self {
+        Self::StringLiteral(value)
     }
 }
 
@@ -572,6 +592,36 @@ impl<'a> From<Node<'a>> for ReferenceExpression {
             ampersand,
             raw_or_mut,
             expression: Box::new(expression),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct StringLiteral {
+    pub opening_quote: DoubleQuote,
+    pub closing_quote: DoubleQuote,
+}
+
+impl<'a> From<Node<'a>> for StringLiteral {
+    fn from(value: Node<'a>) -> Self {
+        let mut cursor = value.walk();
+        let mut children = value.children(&mut cursor);
+        let opening_quote = children.next().unwrap().into();
+        loop {
+            let next_child = children.next().unwrap();
+            match next_child.kind() {
+                "\"" => {
+                    let closing_quote = next_child.into();
+
+                    assert!(children.next().is_none());
+
+                    return Self {
+                        opening_quote,
+                        closing_quote,
+                    };
+                }
+                _ => {}
+            }
         }
     }
 }
