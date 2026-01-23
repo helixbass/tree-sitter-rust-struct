@@ -208,11 +208,33 @@ impl<'a> From<Node<'a>> for Equals {
 }
 
 #[derive(Debug)]
+pub struct LeftSquareBracket;
+
+impl<'a> From<Node<'a>> for LeftSquareBracket {
+    fn from(value: Node<'a>) -> Self {
+        assert_eq!(value.kind(), "[");
+
+        Self
+    }
+}
+
+#[derive(Debug)]
 pub struct Mut;
 
 impl<'a> From<Node<'a>> for Mut {
     fn from(value: Node<'a>) -> Self {
         assert_eq!(value.kind(), "mut");
+
+        Self
+    }
+}
+
+#[derive(Debug)]
+pub struct RightSquareBracket;
+
+impl<'a> From<Node<'a>> for RightSquareBracket {
+    fn from(value: Node<'a>) -> Self {
+        assert_eq!(value.kind(), "]");
 
         Self
     }
@@ -261,9 +283,17 @@ impl<'a> From<Node<'a>> for VisibilityModifier {
 #[derive(Debug)]
 pub enum Type {
     ReferenceType(ReferenceType),
+    SliceType(SliceType),
 }
 
 impl Type {
+    pub fn as_slice_type(&self) -> &SliceType {
+        match self {
+            Self::SliceType(slice_type) => slice_type,
+            _ => panic!("expected slice type"),
+        }
+    }
+
     pub fn as_reference_type(&self) -> &ReferenceType {
         match self {
             Self::ReferenceType(reference_type) => reference_type,
@@ -278,9 +308,16 @@ impl From<ReferenceType> for Type {
     }
 }
 
+impl From<SliceType> for Type {
+    fn from(value: SliceType) -> Self {
+        Self::SliceType(value)
+    }
+}
+
 impl<'a> From<Node<'a>> for Type {
     fn from(value: Node<'a>) -> Self {
         match value.kind() {
+            "array_type" => array_type_or_slice_type(value),
             "reference_type" => ReferenceType::from(value).into(),
             _ => unimplemented!(),
         }
@@ -326,6 +363,35 @@ impl<'a> From<Node<'a>> for ReferenceType {
             mutable_specifier,
             type_: Box::new(type_),
         }
+    }
+}
+
+#[derive(Debug)]
+pub struct SliceType {
+    pub left_square_bracket: LeftSquareBracket,
+    pub type_: Box<Type>,
+    pub right_square_bracket: RightSquareBracket,
+}
+
+fn array_type_or_slice_type(value: Node<'_>) -> Type {
+    assert_eq!(value.kind(), "array_type");
+
+    let mut cursor = value.walk();
+    let mut children = value.children(&mut cursor);
+    let left_square_bracket = children.next().unwrap().into();
+    let type_ = children.next().unwrap().into();
+    let next_child = children.next().unwrap();
+    match next_child.kind() {
+        "]" => {
+            let right_square_bracket = children.next().unwrap().into();
+            SliceType {
+                left_square_bracket,
+                type_: Box::new(type_),
+                right_square_bracket,
+            }
+            .into()
+        }
+        _ => unimplemented!(),
     }
 }
 
