@@ -306,17 +306,17 @@ impl Type {
         }
     }
 
-    pub fn as_slice_type(&self) -> &SliceType {
-        match self {
-            Self::SliceType(slice_type) => slice_type,
-            _ => panic!("expected slice type"),
-        }
-    }
-
     pub fn as_reference_type(&self) -> &ReferenceType {
         match self {
             Self::ReferenceType(reference_type) => reference_type,
             _ => panic!("expected reference type"),
+        }
+    }
+
+    pub fn as_slice_type(&self) -> &SliceType {
+        match self {
+            Self::SliceType(slice_type) => slice_type,
+            _ => panic!("expected slice type"),
         }
     }
 }
@@ -491,6 +491,29 @@ pub enum Expression {
     ArrayExpression(ArrayExpression),
     ReferenceExpression(ReferenceExpression),
     StringLiteral(StringLiteral),
+}
+
+impl Expression {
+    pub fn as_array_expression(&self) -> &ArrayExpression {
+        match self {
+            Self::ArrayExpression(array_expression) => array_expression,
+            _ => panic!("expected array expression"),
+        }
+    }
+
+    pub fn as_reference_expression(&self) -> &ReferenceExpression {
+        match self {
+            Self::ReferenceExpression(reference_expression) => reference_expression,
+            _ => panic!("expected reference expression"),
+        }
+    }
+
+    pub fn as_string_literal(&self) -> &StringLiteral {
+        match self {
+            Self::StringLiteral(string_literal) => string_literal,
+            _ => panic!("expected string literal"),
+        }
+    }
 }
 
 impl<'a> From<Node<'a>> for Expression {
