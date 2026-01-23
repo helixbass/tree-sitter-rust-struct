@@ -121,7 +121,7 @@ impl<'a> From<Node<'a>> for ConstItem {
             }),
             _ => None,
         };
-        let semicolon = children.next().unwrap();
+        let semicolon = children.next().unwrap().into();
         assert!(children.next().is_none());
 
         Self {
@@ -246,7 +246,7 @@ pub struct ReferenceType {
     pub ampersand: Ampersand,
     pub lifetime: Option<Lifetime>,
     pub mutable_specifier: Option<MutableSpecifier>,
-    pub type_: Type,
+    pub type_: Box<Type>,
 }
 
 impl<'a> From<Node<'a>> for ReferenceType {
@@ -278,7 +278,7 @@ impl<'a> From<Node<'a>> for ReferenceType {
             ampersand,
             lifetime,
             mutable_specifier,
-            type_,
+            type_: Box::new(type_),
         }
     }
 }
@@ -320,5 +320,90 @@ impl<'a> From<Node<'a>> for MutableSpecifier {
         assert!(children.next().is_none());
 
         Self { mut_ }
+    }
+}
+
+pub struct Identifier;
+
+impl<'a> From<Node<'a>> for Identifier {
+    fn from(value: Node<'a>) -> Self {
+        assert_eq!(value.kind(), "identifier");
+
+        Self
+    }
+}
+
+pub enum Expression {
+    ReferenceExpression(ReferenceExpression),
+}
+
+impl<'a> From<Node<'a>> for Expression {
+    fn from(value: Node<'a>) -> Self {
+        match value.kind() {
+            "reference_expression" => ReferenceExpression::from(value).into(),
+            _ => unimplemented!(),
+        }
+    }
+}
+
+impl From<ReferenceExpression> for Expression {
+    fn from(value: ReferenceExpression) -> Self {
+        Self::ReferenceExpression(value)
+    }
+}
+
+pub struct ReferenceExpression {
+    pub ampersand: Ampersand,
+    pub raw_or_mut: Option<RawOrMut>,
+    pub expression: Box<Expression>,
+}
+
+impl<'a> From<Node<'a>> for ReferenceExpression {
+    fn from(value: Node<'a>) -> Self {
+        let mut cursor = value.walk();
+        let mut children = value.children(&mut cursor);
+        let ampersand = children.next().unwrap().into();
+        let next_child = children.next().unwrap();
+        let raw_or_mut = match next_child.kind() {
+            "raw" => Some(unimplemented!()),
+            "mutable_specifier" => Some(next_child.into()),
+            _ => None,
+        };
+        let next_child = match raw_or_mut.as_ref() {
+            Some(_) => children.next().unwrap(),
+            None => next_child,
+        };
+        let expression = next_child.into();
+
+        assert!(children.next().is_none());
+
+        Self {
+            ampersand,
+            raw_or_mut,
+            expression: Box::new(expression),
+        }
+    }
+}
+
+pub enum RawOrMut {
+    // TODO: raw
+    Mut(MutableSpecifier),
+}
+
+impl<'a> From<Node<'a>> for RawOrMut {
+    fn from(value: Node<'a>) -> Self {
+        match value.kind() {
+            "mutable_specifier" => MutableSpecifier::from(value).into(),
+            // TODO: this may be unreachable!() (vs unimplemented!()) if raw
+            // is actually multiple nodes so requires a construction path other
+            // than From<Node>?
+            _ => unimplemented!(),
+        }
+    }
+}
+
+impl From<MutableSpecifier> for RawOrMut {
+    fn from(value: MutableSpecifier) -> Self {
+        Self::Mut(value)
     }
 }
